@@ -24,11 +24,11 @@ Let's follow the following guidelines for the Core Libraries and Test Scripts
     readable):
 * If you are introducing a workaround, follow rules noted in
   [Tracking of workarounds](./workarounds.md) page.
-* We use [black](https://black.readthedocs.io/en/stable/index.html) in our pre-commit hooks
-  to automatically format code before it hits code review. Our PR checks are also using
-  black to verify that code that has made it to review complies with our guidelines. If
-  black will take any action on the code (if reformatting is necessary) then the PR check
-  will fail.
+* We use [Ruff](https://docs.astral.sh/ruff/) (`ruff check`) for linting and
+  [black](https://black.readthedocs.io/en/stable/index.html) for formatting in our
+  pre-commit hooks and PR checks (Ruff replaces the former flake8 checks with the same
+  effective rules). If black would reformat the code, or `ruff check` reports a
+  violation, the PR check will fail.
 
 ```python
 def function(

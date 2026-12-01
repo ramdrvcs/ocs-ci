@@ -88,7 +88,7 @@ necessary dependencies
 2. Go to ocs-ci folder `cd ocs-ci`.
 3. Setup a python 3.11 or 3.12 virtual environment. This is actually quite easy to do
     now. Use hidden `.venv` or normal `venv` folder for virtual env as we are
-    ignoring this in flake8 configuration in tox.
+    ignoring this in Ruff configuration in pyproject.toml.
 
     * `python3.12 -m venv <path/to/venv>` (or `python3.11` for Python 3.11)
     * `source <path/to/.venv>/bin/activate`
@@ -96,7 +96,7 @@ necessary dependencies
 4. Upgrade pip and setuptools with `pip install --upgrade pip setuptools`
 5. Install requirements with `pip install -r requirements.txt`
 6. **Install gitleaks** (if not already installed - see Prerequisites #3 above)
-7. Install pre-commit hooks to enforce commits sign-offs, flake8, black, secret scanning and more compliance
+7. Install pre-commit hooks to enforce commits sign-offs, Ruff lint, black, secret scanning and more compliance
 
    * `pip install -r requirements-dev.txt`
    * `pre-commit install --hook-type pre-commit --hook-type commit-msg --install-hooks`

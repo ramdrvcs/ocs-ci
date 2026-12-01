@@ -22,14 +22,23 @@ $ tox
 ```
 
 This will execute the tests in the same way as in
-[Travis CI](https://travis-ci.org/red-hat-storage/ocs-ci), including flake8
+[Travis CI](https://travis-ci.org/red-hat-storage/ocs-ci), including Ruff
 checks.
 
 ## What tests are available?
 
-You can list available tests by doing:
+`tox -e py311` / `tox -e py312` run unit tests and then
+`pytest --collect-only tests` in the same env (PR Checks does this too, to
+avoid a second full dependency install).
+
+To list unit tests only:
 ```
 $ tox -e py311 -- --collect-only
+```
+
+Or collect functional tests only:
+```
+$ tox -e collectonly
 ```
 
 ## How to run particular test only?

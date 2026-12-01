@@ -9,7 +9,7 @@ stages:
 lint:
   stage: lint and unit test
   script:
-    - tox -e flake8
+    - tox -e ruff
 
 unit tests:
   stage: lint and unit test

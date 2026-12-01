@@ -122,6 +122,7 @@ dev = [
     "black==24.3.0",
     "detect-secrets",
     "pre-commit==4.7.0",
+    "ruff==0.14.11",
     "tox==3.25.1",
 ]
 docs = [
@@ -169,3 +170,27 @@ exclude = [
     ".vev-s3-logs",
     "Docker_files",
 ]
+
+# Lint settings mirroring former flake8 (exact CI parity). Formatting stays on
+# black: ruff format is not bit-identical to black 24.3.0 on this tree.
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+exclude = [
+    "venv",
+    ".venv",
+    ".git",
+    ".github",
+    ".tox",
+    "__pycache__",
+    ".pytest_cache",
+]
+
+[tool.ruff.lint]
+# E/W = pycodestyle, F = pyflakes (same families flake8 ran)
+select = ["E", "W", "F"]
+# E203/E402/E741 match former flake8 ignores. E713/E721 are ignored because
+# current flake8/pycodestyle does not fail CI on those patterns in this repo
+# (ruff is stricter). W503/F824 omitted: not valid selectors in this Ruff.
+# flake8-mutable M511 was never actually enforced by flake8's default select.
+ignore = ["E203", "E402", "E741", "E713", "E721"]
