@@ -32,9 +32,10 @@ jobs:
           sudo apt install -y libcurl4-openssl-dev
 
       - name: Install tox
-        # Need tox 4.x: tox 3.25 isolated builds pass --formats=gztar, which
-        # setuptools>=83 rejects ("option --formats not recognized").
-        run: uv pip install --system "tox>=4,<5" "tox-gh-actions>=3"
+        # Tox 4 is required with setuptools>=83 (tox 3 isolated build uses
+        # --formats=gztar and fails). Keep pip for tox env deps because
+        # requirements.txt uses `-e git+...#egg=...` which uv pip rejects.
+        run: uv pip install --system "tox>=4" "tox-gh-actions>=3"
 
       - name: Test with tox
         run: tox
