@@ -123,7 +123,8 @@ dev = [
     "detect-secrets",
     "pre-commit==4.7.0",
     "ruff==0.14.11",
-    "tox==3.25.1",
+    "tox>=4,<5",
+    "tox-gh-actions>=3",
 ]
 docs = [
     "myst-parser>=4.0.1",
