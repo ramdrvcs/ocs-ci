@@ -35,7 +35,7 @@ PR Checks installs **tox 4.x** with uv (`astral-sh/setup-uv`).
 `py311` / `py312` (and local `collectonly`) install deps with:
 
 ```
-UV_PROJECT_ENVIRONMENT=<tox-env> uv sync --frozen --no-dev --group test
+UV_PROJECT_ENVIRONMENT=<tox-env> uv sync --frozen --no-dev
 ```
 
 That uses `uv.lock` instead of `requirements.txt` (which still has `#egg=` git

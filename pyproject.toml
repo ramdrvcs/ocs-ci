@@ -126,9 +126,6 @@ dev = [
     "tox>=4,<5",
     "tox-gh-actions>=3",
 ]
-test = [
-    "pytest-cov",
-]
 docs = [
     "myst-parser>=4.0.1",
     "recommonmark==0.7.1",
