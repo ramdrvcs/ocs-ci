@@ -31,18 +31,13 @@ uv sync --locked
 ```
 
 ### Tox and PR Checks
-PR Checks installs **tox 4.x** with uv (`astral-sh/setup-uv`).
-`py311` / `py312` (and local `collectonly`) install deps with:
+PR Checks installs **tox 4.x** with uv (`astral-sh/setup-uv`), then runs **one**
+`uv sync --frozen --no-dev` into a shared `.venv` (`UV_PROJECT_ENVIRONMENT`).
+When docs are gated on, that sync also includes `--group docs`.
 
-```
-UV_PROJECT_ENVIRONMENT=<tox-env> uv sync --frozen --no-dev
-```
-
-The `docs` tox env uses the same pattern with the docs dependency group:
-
-```
-UV_PROJECT_ENVIRONMENT=<tox-env> uv sync --frozen --no-dev --group docs
-```
+`py311` / `py312` / `docs` then use `uv run --no-sync …` against that env (their
+`commands_pre` sync is a no-op if the env is already populated). Locally, without
+`UV_PROJECT_ENVIRONMENT`, those tox envs still sync into `.tox/<env>`.
 
 That uses `uv.lock` instead of `requirements.txt` / `requirements-docs.txt` pip
 installs (`#egg=` git editables break `uv pip -r`). Lint envs (`ruff`, `black`)

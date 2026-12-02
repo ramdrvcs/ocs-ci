@@ -10,6 +10,9 @@ jobs:
         python-version:
           - "3.11"
           - "3.12"
+    env:
+      # One shared project env for py* / docs (tox defaults to .tox/<env> locally).
+      UV_PROJECT_ENVIRONMENT: ${{ github.workspace }}/.venv
     steps:
       - uses: actions/checkout@v2
         with:
@@ -28,13 +31,12 @@ jobs:
 
       - name: Install ovirt-engine-sdk-python dependencies
         run: |
-          sudo apt update
-          sudo apt install -y libcurl4-openssl-dev
+          sudo DEBIAN_FRONTEND=noninteractive apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libcurl4-openssl-dev
 
       - name: Install tox
         # Tox 4 is required with setuptools>=83 (tox 3 isolated build uses
-        # --formats=gztar and fails). py311/py312 use `uv sync --frozen`
-        # (lockfile), not `pip -r requirements.txt` (#egg= incompatible with uv).
+        # --formats=gztar and fails). Heavy envs use uv sync / uv run --no-sync.
         run: uv pip install --system "tox>=4" "tox-gh-actions>=3"
 
       - name: Check for docs-related changes
@@ -51,9 +53,24 @@ jobs:
             echo "run_docs=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Sync Python dependencies
+        # Single install for unit tests (+ docs group on 3.12 when docs will run).
+        # Later tox py*/docs commands only uv run --no-sync against this .venv.
+        run: |
+          if [ "${{ matrix.python-version }}" = "3.12" ] && \
+             [ "${{ steps.docs_changes.outputs.run_docs }}" = "true" ]; then
+            uv sync --frozen --no-dev --group docs
+          else
+            uv sync --frozen --no-dev
+          fi
+
       - name: Test with tox
+        env:
+          UV_SYNCED: "1"
         run: tox
 
       - name: Build docs
         if: matrix.python-version == '3.12' && steps.docs_changes.outputs.run_docs == 'true'
+        env:
+          UV_SYNCED: "1"
         run: tox -e docs
