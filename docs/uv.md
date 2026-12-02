@@ -38,10 +38,16 @@ PR Checks installs **tox 4.x** with uv (`astral-sh/setup-uv`).
 UV_PROJECT_ENVIRONMENT=<tox-env> uv sync --frozen --no-dev
 ```
 
-That uses `uv.lock` instead of `requirements.txt` (which still has `#egg=` git
-editables that `uv pip -r` rejects). Lint envs (`ruff`, `black`) keep simple tox
-deps. Tox 4 is required because tox 3.25 isolated builds fail with current
-setuptools (`option --formats not recognized`).
+The `docs` tox env uses the same pattern with the docs dependency group:
+
+```
+UV_PROJECT_ENVIRONMENT=<tox-env> uv sync --frozen --no-dev --group docs
+```
+
+That uses `uv.lock` instead of `requirements.txt` / `requirements-docs.txt` pip
+installs (`#egg=` git editables break `uv pip -r`). Lint envs (`ruff`, `black`)
+keep simple tox deps. Tox 4 is required because tox 3.25 isolated builds fail
+with current setuptools (`option --formats not recognized`).
 
 ### Executing Entry-points
 All of our existing project entry points are accessible through `uv run`. All of the same CLI parameters exist here as the code entry points are the same. The main difference is that uv will ensure we are running these with our projects virtual environment, and that all of our dependencies are installed.
