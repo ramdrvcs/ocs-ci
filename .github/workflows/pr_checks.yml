@@ -61,13 +61,14 @@ jobs:
 
       - name: Sync Python dependencies
         # One shared .venv; include docs group on 3.12 when docs will run in
-        # parallel with tox (same runner, no second job).
+        # parallel with tox (same runner, no second job). Pin --python to the
+        # matrix interpreter (uv may otherwise pick another python on PATH).
         run: |
           if [ "${{ matrix.python-version }}" = "3.12" ] && \
              [ "${{ steps.docs_changes.outputs.run_docs }}" = "true" ]; then
-            uv sync --frozen --no-dev --group docs
+            uv sync --frozen --no-dev --group docs --python "${{ matrix.python-version }}"
           else
-            uv sync --frozen --no-dev
+            uv sync --frozen --no-dev --python "${{ matrix.python-version }}"
           fi
 
       - name: Test with tox
