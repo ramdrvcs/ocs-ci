@@ -32,12 +32,13 @@ uv sync --locked
 
 ### Tox and PR Checks
 PR Checks installs **tox 4.x** with uv (`astral-sh/setup-uv`), then runs **one**
-`uv sync --frozen --no-dev` into a shared `.venv` (`UV_PROJECT_ENVIRONMENT`).
-When docs are gated on, that sync also includes `--group docs`.
+`uv sync --frozen --no-dev` into a shared `.venv` (`UV_PROJECT_ENVIRONMENT`)
+per job. Unit tests (`pr_checks`) and Sphinx (`docs`) are **separate jobs** so
+they run in parallel; docs is path-gated via a tiny `docs_gate` job
+(`docs/` or `requirements-docs.txt`).
 
-`py311` / `py312` / `docs` then use `uv run --no-sync …` against that env (their
-`commands_pre` sync is a no-op if the env is already populated). Locally, without
-`UV_PROJECT_ENVIRONMENT`, those tox envs still sync into `.tox/<env>`.
+`py311` / `py312` / `docs` use `uv run --no-sync …` when `UV_SYNCED=1` (CI).
+Locally, without that, those tox envs still sync into `.tox/<env>`.
 
 That uses `uv.lock` instead of `requirements.txt` / `requirements-docs.txt` pip
 installs (`#egg=` git editables break `uv pip -r`). Lint envs (`ruff`, `black`)
