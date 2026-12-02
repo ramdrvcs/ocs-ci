@@ -30,9 +30,16 @@ jobs:
           enable-cache: true
 
       - name: Install ovirt-engine-sdk-python dependencies
+        # Needed to build ovirt-engine-sdk-python sdist (no PyPI wheel).
+        # Skip apt-get update on the happy path: GHA images already ship
+        # indexes, and update is what occasionally stalls for minutes.
         run: |
-          sudo DEBIAN_FRONTEND=noninteractive apt-get update -qq
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libcurl4-openssl-dev
+          export DEBIAN_FRONTEND=noninteractive
+          if ! sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev; then
+            echo "Install without update failed; refreshing indexes and retrying"
+            sudo timeout 90 apt-get update -qq
+            sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
+          fi
 
       - name: Install tox
         # Tox 4 is required with setuptools>=83 (tox 3 isolated build uses
