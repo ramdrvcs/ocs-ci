@@ -87,6 +87,7 @@ dependencies = [
     "pytest-order==1.2.0",
     "pytest-progress==1.2.5",
     "pytest-repeat==0.9.3",
+    "pytest-xdist==2.5.0",
     "python-cinderclient==9.7.0",
     "python-dateutil==2.9.0",
     "python-hcl2==3.0.1",

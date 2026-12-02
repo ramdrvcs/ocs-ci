@@ -27,9 +27,10 @@ checks.
 
 ## What tests are available?
 
-`tox -e py311` / `tox -e py312` run unit tests and then
-`pytest --collect-only tests` in the same env (PR Checks does this too, to
-avoid a second full dependency install).
+`tox -e py311` / `tox -e py312` run unit tests (via pytest-xdist `-n 2`) and
+then `pytest --collect-only tests` in the same env (PR Checks does this too,
+to avoid a second full dependency install). Use `tox -e py311 -- -n 0` to
+force a single process when debugging.
 
 To list unit tests only:
 ```
