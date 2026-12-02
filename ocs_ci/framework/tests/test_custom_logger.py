@@ -10,6 +10,11 @@ from io import StringIO
 
 import pytest
 
+# Keep this module on one xdist worker. --dist loadgroup schedules unmarked
+# tests independently; several cases here rely on logger level/state from
+# earlier tests in this file (same as a serial run of the module).
+pytestmark = pytest.mark.xdist_group("custom_logger")
+
 
 # Test fixtures and utilities
 @pytest.fixture
