@@ -27,10 +27,11 @@ checks.
 
 ## What tests are available?
 
-`tox -e py311` / `tox -e py312` run unit tests (via pytest-xdist `-n 2`) and
-then `pytest --collect-only tests` in the same env (PR Checks does this too,
-to avoid a second full dependency install). Use `tox -e py311 -- -n 0` to
-force a single process when debugging.
+`tox -e py311` / `tox -e py312` run unit tests (via pytest-xdist `-n auto`)
+and then `pytest --collect-only tests` in the same env (PR Checks does this
+too, to avoid a second full dependency install). `-n auto` uses the host CPU
+count (e.g. 4 on public GHA `ubuntu-latest`, 2 on private). Use
+`tox -e py311 -- -n 0` to force a single process when debugging.
 
 To list unit tests only:
 ```
