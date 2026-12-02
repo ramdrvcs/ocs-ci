@@ -32,10 +32,10 @@ uv sync --locked
 
 ### Tox and PR Checks
 PR Checks installs **tox 4.x** with uv (`astral-sh/setup-uv`), then runs **one**
-`uv sync --frozen --no-dev` into a shared `.venv` (`UV_PROJECT_ENVIRONMENT`)
-per job. Unit tests (`pr_checks`) and Sphinx (`docs`) are **separate jobs** so
-they run in parallel; docs is path-gated via a tiny `docs_gate` job
-(`docs/` or `requirements-docs.txt`).
+`uv sync --frozen --no-dev` into a shared `.venv` (`UV_PROJECT_ENVIRONMENT`).
+When docs are path-gated on (`docs/` or `requirements-docs.txt`), that sync also
+includes `--group docs`, and Sphinx runs **in the background on the same 3.12
+runner** while `tox` runs (no second job / runner).
 
 `py311` / `py312` / `docs` use `uv run --no-sync …` when `UV_SYNCED=1` (CI).
 Locally, without that, those tox envs still sync into `.tox/<env>`.
