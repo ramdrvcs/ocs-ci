@@ -18,7 +18,6 @@ from ocs_ci.ocs.exceptions import (
     TimeoutExpiredError,
 )
 from ocs_ci.ocs.ocp import OCP
-from ocs_ci.ocs.resources.pod import wait_for_pods_to_be_running
 from ocs_ci.utility.utils import run_cmd, TimeoutSampler
 from ocs_ci.utility.version import (
     get_semantic_ocp_version_from_config,
@@ -880,6 +879,10 @@ class KMMOperator(Operator):
         Returns:
             bool: True if verification passes, False otherwise when not raising.
         """
+        # Lazy import: operators.py is imported from helpers while pod.py is still
+        # initializing (pod -> helpers -> operators), so a top-level pod import cycles.
+        from ocs_ci.ocs.resources.pod import wait_for_pods_to_be_running
+
         logger.info("Performing KMM operator post-installation verification")
 
         try:
