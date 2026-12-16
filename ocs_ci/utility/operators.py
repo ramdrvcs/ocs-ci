@@ -13,10 +13,12 @@ from ocs_ci.ocs.resources.ocs import OCS
 from ocs_ci.ocs.resources.packagemanifest import PackageManifest
 from ocs_ci.ocs.exceptions import (
     ResourceNotFoundError,
+    ResourceWrongStatusException,
     CommandFailed,
     TimeoutExpiredError,
 )
 from ocs_ci.ocs.ocp import OCP
+from ocs_ci.ocs.resources.pod import wait_for_pods_to_be_running
 from ocs_ci.utility.utils import run_cmd, TimeoutSampler
 from ocs_ci.utility.version import (
     get_semantic_ocp_version_from_config,
@@ -762,3 +764,235 @@ class IngressNodeFirewallOperator(Operator):
             selector=constants.MANAGED_CONTROLLER_LABEL,
             timeout=600,
         ), "Ingress Node Operator operator did not reach running phase"
+
+
+class KMMOperator(Operator):
+    """
+    Kernel Module Management (KMM) operator installer using the shared Operator base.
+
+    Installs from redhat-operators (or the PackageManifest catalog when disconnected).
+    No custom CatalogSource is created in this phase.
+    """
+
+    name = "kernel-module-management"
+    catalog_name = constants.OPERATOR_CATALOG_SOURCE_NAME
+    namespace = "openshift-kmm"
+
+    def __init__(self, create_catalog: bool = False):
+        self.disconnected_required_packages = [
+            "kernel-module-management",
+        ]
+        # Rely on an existing catalog; mirroring is a later disconnected phase.
+        super().__init__(create_catalog=create_catalog)
+        # Keep connected installs on redhat-operators even if PackageManifest
+        # is not ready yet (base would otherwise switch to an unreleased name).
+        if not create_catalog and not config.DEPLOYMENT.get("disconnected"):
+            self.catalog_name = constants.OPERATOR_CATALOG_SOURCE_NAME
+
+    def get_channel(self):
+        """
+        Return the KMM subscription channel.
+
+        Uses ``config.DEPLOYMENT["kmm_channel"]`` when set, otherwise ``stable``.
+        """
+        return config.DEPLOYMENT.get("kmm_channel", "stable")
+
+    def _customize_operatorgroup(self, operatorgroup_data: dict):
+        """
+        Configure the OperatorGroup for AllNamespaces install mode.
+        """
+        operatorgroup_data["metadata"].pop("annotations", None)
+        operatorgroup_data["spec"]["targetNamespaces"] = []
+
+    def _customize_namespace(self, namespace_data: dict):
+        """
+        Add the cluster-monitoring label used by the previous KMM installer.
+        """
+        namespace_data.setdefault("metadata", {}).setdefault("labels", {})[
+            "openshift.io/cluster-monitoring"
+        ] = "true"
+
+    def _customize_subscription(self, subscription_data: dict):
+        """
+        On disconnected clusters, point the Subscription at the catalog that
+        already publishes the KMM package (catalog rewrite only; no mirroring).
+        """
+        if config.DEPLOYMENT.get("disconnected"):
+            catalog_source = PackageManifest(
+                resource_name=self.name,
+            ).get()[
+                "metadata"
+            ]["labels"]["catalog"]
+            subscription_data["spec"]["source"] = catalog_source
+            self.catalog_name = catalog_source
+
+    def _customize_post_deployment_steps(self):
+        """
+        Wait for the KMM operator CSV to reach the Succeeded phase.
+        """
+        logger.info("Waiting for KMM operator CSV to be created and reach Succeeded")
+        csv = None
+        for csv in TimeoutSampler(
+            timeout=1200,
+            sleep=15,
+            func=get_csvs_start_with_prefix,
+            csv_prefix=self.name,
+            namespace=self.namespace,
+        ):
+            if csv:
+                break
+
+        if not csv:
+            raise TimeoutExpiredError(
+                f"Timeout waiting for CSV with prefix {self.name}"
+            )
+
+        csv_name = csv[0]["metadata"]["name"]
+        logger.info(f"Found KMM operator CSV: {csv_name}")
+        csv_obj = CSV(resource_name=csv_name, namespace=self.namespace)
+        csv_obj.wait_for_phase(phase="Succeeded", timeout=900)
+        logger.info(f"KMM operator CSV {csv_name} is in Succeeded phase")
+
+    def is_installed(self):
+        """
+        Check if the KMM operator Subscription already exists.
+
+        Returns:
+            bool: True if the Subscription is present, False otherwise
+        """
+        ocp = OCP(
+            kind=constants.SUBSCRIPTION_WITH_ACM,
+            namespace=self.namespace,
+        )
+        return ocp.check_resource_existence(
+            timeout=12,
+            should_exist=True,
+            resource_name=self.name,
+        )
+
+    def post_install_verification(self, raise_exception=False):
+        """
+        Verify KMM namespace, pods, and deployments after install.
+
+        Args:
+            raise_exception (bool): If True, raise on failure; else return False.
+
+        Returns:
+            bool: True if verification passes, False otherwise when not raising.
+        """
+        logger.info("Performing KMM operator post-installation verification")
+
+        try:
+            OCP(kind="namespace").get(self.namespace)
+        except CommandFailed:
+            if raise_exception:
+                raise ResourceNotFoundError(
+                    f"Namespace {self.namespace} does not exist"
+                )
+            logger.warning(f"Namespace {self.namespace} does not exist")
+            return False
+
+        if wait_for_pods_to_be_running(namespace=self.namespace, timeout=600):
+            logger.info("All KMM operator pods are running")
+        else:
+            if raise_exception:
+                raise ResourceWrongStatusException(
+                    "Not all KMM operator pods are running"
+                )
+            logger.warning("Not all KMM operator pods are running")
+            return False
+
+        logger.info(f"Verify all the deployments status in {self.namespace}")
+        ocp = OCP(kind="deployments", namespace=self.namespace)
+        try:
+            ocp.wait(condition="Available", timeout=600)
+        except TimeoutExpiredError:
+            if raise_exception:
+                raise TimeoutExpiredError(
+                    "Timeout occurred, one or more deployments did not meet "
+                    "condition: Available"
+                )
+            logger.warning(
+                "Timeout occurred, or one or more deployments did not meet "
+                "condition: Available"
+            )
+            return False
+
+        logger.info(
+            f"All the deployments in the {self.namespace} namespace met "
+            "condition: Available"
+        )
+        return True
+
+    def _deployment_verification(self):
+        """
+        Verify pods and deployments after Operator.deploy().
+        """
+        self.post_install_verification(raise_exception=True)
+
+    def deploy_kmm_operator(self, check_kmm_deployed=False, check_kmm_ready=False):
+        """
+        Install KMM operator via Operator.deploy().
+
+        Args:
+            check_kmm_deployed (bool): Skip if Subscription already exists.
+            check_kmm_ready (bool): Skip if post-install verification already passes.
+        """
+        if check_kmm_deployed and self.is_installed():
+            logger.info("KMM operator is already deployed, skipping the deployment")
+            return
+
+        if check_kmm_ready and self.post_install_verification(raise_exception=False):
+            logger.info("KMM operator ready, skipping the deployment")
+            return
+
+        logger.info("Installing KMM operator")
+        self.deploy()
+        logger.info("KMM operator installation completed successfully")
+
+    def uninstall_kmm_operator(self, check_kmm_installed=True):
+        """
+        Remove KMM Subscription, CSV, and namespace.
+
+        Args:
+            check_kmm_installed (bool): Skip cleanup when Subscription is absent.
+        """
+        if check_kmm_installed and not self.is_installed():
+            logger.info("KMM operator is not installed, skipping the cleanup...")
+            return
+
+        logger.info("Removing the KMM operator subscription")
+        try:
+            kmm_sub = OCP(
+                kind=constants.SUBSCRIPTION,
+                resource_name=self.name,
+                namespace=self.namespace,
+            )
+            kmm_sub.delete(resource_name=self.name)
+            logger.info(f"Deleted subscription {self.name}")
+        except CommandFailed as e:
+            logger.warning(f"Failed to delete subscription: {e}")
+
+        logger.info("Removing the KMM operator CSV")
+        try:
+            kmm_csv = OCP(
+                kind=constants.CLUSTER_SERVICE_VERSION,
+                namespace=self.namespace,
+            )
+            csv_data = kmm_csv.get()
+            if csv_data and isinstance(csv_data, dict):
+                for csv in csv_data.get("items", []):
+                    csv_name = csv.get("metadata", {}).get("name", "")
+                    if self.name in csv_name:
+                        kmm_csv.delete(resource_name=csv_name)
+                        logger.info(f"Deleted ClusterServiceVersion {csv_name}")
+        except CommandFailed as e:
+            logger.warning(f"Failed to delete CSV: {e}")
+
+        logger.info("Removing the namespace")
+        try:
+            kmm_namespace = OCP()
+            kmm_namespace.delete_project(self.namespace)
+            logger.info(f"Deleted the namespace {self.namespace}")
+        except CommandFailed as e:
+            logger.warning(f"Failed to delete namespace: {e}")
