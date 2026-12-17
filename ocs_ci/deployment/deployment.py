@@ -182,7 +182,7 @@ from ocs_ci.utility import (
 )
 from ocs_ci.utility.aws import create_and_attach_sts_role
 from ocs_ci.utility.multicluster import create_mce_catsrc
-from ocs_ci.utility.operators import NMStateOperator, OADPOperator
+from ocs_ci.utility.operators import KMMOperator, NMStateOperator, OADPOperator
 from ocs_ci.utility.retry import retry
 from ocs_ci.utility.secret import link_all_sa_and_secret_and_delete_pods
 from ocs_ci.utility.ssl_certs import (
@@ -226,7 +226,6 @@ from ocs_ci.helpers.helpers import (
 from ocs_ci.ocs.ui.helpers_ui import ui_deployment_conditions
 from ocs_ci.utility.ibmcloud import run_ibmcloud_cmd
 from ocs_ci.deployment.cnv import CNVInstaller
-from ocs_ci.deployment.kmm import deploy_kmm_operator
 from ocs_ci.deployment.image_registry import configure_image_registry_with_pvc
 
 logger = logging.getLogger(__name__)
@@ -1256,7 +1255,10 @@ class Deployment(object):
         if config.DEPLOYMENT.get("kmm_deployment"):
             try:
                 logger.info("Deploying KMM operator after OCP deployment...")
-                deploy_kmm_operator()
+                KMMOperator().deploy_kmm_operator(
+                    check_kmm_deployed=True,
+                    check_kmm_ready=True,
+                )
             except Exception as err:
                 logger.warning(
                     f"KMM operator deployment failed: {err}. Continuing with deployment..."
