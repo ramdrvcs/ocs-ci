@@ -3,7 +3,7 @@ on:
     workflow_dispatch: 
 
 jobs:
-  pr_checks:
+  pr_checks_test:
     runs-on: ubuntu-latest
     strategy:
       matrix:
