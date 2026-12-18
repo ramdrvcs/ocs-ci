@@ -1,9 +1,8 @@
 name: "PR Checks Test"
 on: 
     workflow_dispatch: 
-
 jobs:
-  pr_checks_test:
+  pr_checks:
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -21,15 +20,19 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           enable-cache: true
-          cache-dependency-glob: |
-            **/pyproject.toml
-            **/uv.lock
-            **/requirements*.txt
+
+      - name: Cache pip wheels
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ matrix.python-version }}-${{ hashFiles('**/requirements*.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-${{ matrix.python-version }}-
 
       - name: Install ovirt-engine-sdk-python dependencies
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
 
-      - name: Install tox and run tests
-        run: uvx --with tox-gh-actions --with tox-uv tox
+      - name: Test with tox
+        run: uvx --with tox-gh-actions tox
