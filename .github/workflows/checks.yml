@@ -35,4 +35,4 @@ jobs:
           sudo apt-get install -y --no-install-recommends libcurl4-openssl-dev
 
       - name: Test with tox
-        run: uvx --with tox-gh-actions tox
+        run: uvx --with tox-gh-actions --with tox-uv tox
