@@ -10,6 +10,11 @@ jobs:
   sync_fork:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+    
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
       - name: Sync Fork via GitHub CLI
         env:
           # You need to generate a Classic PAT with 'repo' scope 
