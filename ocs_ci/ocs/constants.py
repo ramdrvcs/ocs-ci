@@ -151,6 +151,7 @@ STATUS_RELOCATING = "Relocating"
 STATUS_DELETING = "Deleting"
 STATUS_CONTAINER_STATUS_UNKNOWN = "ContainerStatusUnknown"
 STATUS_WAITFORUSERTOCLEANUP = "WaitOnUserToCleanUp"
+STATUS_CLEANING_UP = "Cleaning Up"
 STATUS_POWERON = "ON"
 STATUS_POWEROFF = "OFF"
 STATUS_STOPPED = "stopped"
@@ -312,6 +313,11 @@ STORAGECLIENT = "StorageClient"
 STORAGECLIENTS = "storageclients.ocs.openshift.io"
 MANAGED_FUSION_OFFERING = "ManagedFusionOffering"
 CEPH_CLUSTER = "CephCluster"
+CEPHNFS = "CephNFS"
+CEPHNVMEOFGATEWAY = "CephNVMeOFGateway"
+CEPHRBDMIRROR = "CephRBDMirror"
+CEPHOBJECTSTOREUSER = "CephObjectStoreUser"
+NOOBAA_KIND = "NooBaa"
 EXTERNAL_CEPHCLUSTER_NAME = "ocs-external-storagecluster-cephcluster"
 EXTERNAL_RGW_SC_NAME = "ocs-external-storagecluster-ceph-rgw"
 EXTERNAL_VIRT_SC_NAME = "ocs-external-storagecluster-ceph-rbd-virtualization"
@@ -1008,6 +1014,7 @@ UX_BACKEND_APP_LABEL = "app=ux-backend-server"
 MACINE_CONFIG_CONTROLLER_LABEL = "k8s-app=machine-config-controller"
 NOOBAA_APP_LABEL = "app=noobaa"
 NOOBAA_CORE_POD_LABEL = "noobaa-core=noobaa"
+NOOBAA_BG_WORKERS_POD_LABEL = "noobaa-bg-workers=noobaa"
 NOOBAA_OPERATOR_POD_LABEL = "noobaa-operator=deployment"
 NOOBAA_DB_LABEL_46_AND_UNDER = "noobaa-db=noobaa"
 NOOBAA_DB_LABEL_47_AND_ABOVE = "noobaa-db=postgres"
@@ -1080,9 +1087,73 @@ NOOBAA_DB_POD = "noobaa-db-pg-0"
 NOOBAA_CORE_STATEFULSET = "noobaa-core"
 NOOBAA_BG_WORKERS_STATEFULSET = "noobaa-bg-workers"
 NOOBAA_CORE_POD = "noobaa-core-0"
+# Container names inside the NooBaa / CNPG pods
+NOOBAA_BG_WORKERS_CONTAINER = "bg-workers"
+NOOBAA_CORE_CONTAINER = "core"
+NOOBAA_DB_POSTGRES_CONTAINER = "postgres"
 
 # Noobaa db secret
 NOOBAA_DB_SECRET = "noobaa-db-pg-cluster-app"
+# CNPG (CloudNativePG) metadata DB that NooBaa is wired to.
+# (Cluster kind/name/health-phase constants are defined further below:
+#  CNPG_CLUSTER_KIND, NB_DB_CNPG_CLUSTER_NAME, NB_DB_CNPG_HEALTHY_STATUS.)
+NOOBAA_DB_RW_SERVICE = "noobaa-db-pg-cluster-rw"
+NOOBAA_DB_NAME = "nbcore"
+
+# --- NooBaa background workers (noobaa-bg-workers pod) ---------------------
+# The scheduler logs "Registering <name> bg worker" for every worker it
+# registers at startup (noobaa-core src/util/background_scheduler.js
+# register_bg_worker). The registration line is a deterministic,
+# run-frequency-independent proof that a worker is wired into the bg-workers
+# process - unlike a runtime line, which only appears when the worker happens
+# to fire. The names below are the exact worker names registered in
+# src/server/bg_workers.js.
+#
+# Always-registered workers (also verified running on a live cluster, so their
+# registration is guaranteed). Matched case-insensitively.
+NOOBAA_BG_WORKERS_REGISTERED_EXPECTED = {
+    "md_aggregator",
+    "scrubber",
+    "mirror_writer",
+    "bucket_reclaimer",
+    "object_reclaimer",
+    "lifecycle_reclaimer",
+    "tier_ttf_worker",
+    "tier_spillover_worker",
+    "db_cleaner",
+    "agent_blocks_reclaimer",
+    "restore_worker",
+    "cluster_heartbeat_writer",
+    "replication scanner",
+    "log replication scanner",
+    "Bucket Log Uploader",
+    "system_server_stats_aggregator",
+}
+# Workers bg_workers.js only registers when a matching workload/config exists
+# (namespacestores, dedup, notifications, etc.). Reported, not asserted.
+NOOBAA_BG_WORKERS_REGISTERED_CONDITIONAL = {
+    "namespace_monitor",
+    "usage_aggregator",
+    "dedup_indexer",
+    "agent_blocks_verifier",
+    "lifecycle",
+    "statistics_collector",
+    "key rotator",
+    "tiering_ttl_worker",
+    "Notificator",
+    "message_queue_cleaner",
+}
+# Matches the scheduler's per-worker registration line; group 1 is the name.
+NOOBAA_WORKER_REGISTRATION_REGEX = r"Registering (.+?) bg worker"
+# Matches a worker log line of ANY kind (registration or runtime). Used to
+# prove that ZERO workers run or register inside the noobaa-core pods after
+# the bg-workers split.
+NOOBAA_ANY_WORKER_LOG_REGEX = (
+    r"Registering .+? bg worker"
+    r"|core\.server\.bg_services\.[a-z_]+::"
+    r"|CONSOLE:: Tiering(TTF|Spillback)Worker"
+    r"|core\.server\.system_services\.stats_aggregator"
+)
 NOOBAA_S3_SERVING_CERT = "noobaa-s3-serving-cert"
 
 # Noobaa metrics secret
@@ -1821,6 +1892,8 @@ RDR_CUSTOM_RBD_DR_POLICY = "custom-pool-dr-policy"
 RAMEN_GROUP_REPLICATION_ID_LABEL = "ramendr.openshift.io/groupreplicationid"
 RAMEN_REPLICATION_ID_LABEL = "ramendr.openshift.io/replicationid"
 RAMEN_STORAGE_ID_LABEL = "ramendr.openshift.io/storageid"
+RAMEN_OFFLOADED_LABEL = "ramendr.openshift.io/offloaded"
+RAMEN_GLOBAL_LABEL = "ramendr.openshift.io/global"
 RDR_VM_PROTECTION_LABEL = "ramendr.openshift.io/k8s-resource-selector"
 
 # constants
@@ -1939,6 +2012,20 @@ ALERT_MDSXATTR = "CephXattrSetLatency"
 ALERT_CEPHX_KEY_GENERATION_FAILED = "CephxKeyGenerationFailed"
 OCS_CEPHX_DAEMON_KEY_ROTATION_MISMATCH_METRIC = "ocs_cephx_daemon_key_rotation_mismatch"
 CEPHX_CREATED_WITH_FEATURES_ANNOTATION = "ocs.openshift.io/created-with-cephx-features"
+ALERT_OCSCephBlockPoolPhaseFailure = "OCSCephBlockPoolPhaseFailure"
+ALERT_OCSCephBlockPoolRadosNamespacePhaseFailure = (
+    "OCSCephBlockPoolRadosNamespacePhaseFailure"
+)
+ALERT_OCSCephFilesystemPhaseFailure = "OCSCephFilesystemPhaseFailure"
+ALERT_OCSCephFilesystemSubVolumeGroupPhaseFailure = (
+    "OCSCephFilesystemSubVolumeGroupPhaseFailure"
+)
+ALERT_OCSCephClusterPhaseFailure = "OCSCephClusterPhaseFailure"
+ALERT_OCSCephNFSPhaseFailure = "OCSCephNFSPhaseFailure"
+ALERT_OCSCephNVMeOFGatewayPhaseFailure = "OCSCephNVMeOFGatewayPhaseFailure"
+ALERT_OCSCephRBDMirrorPhaseFailure = "OCSCephRBDMirrorPhaseFailure"
+ALERT_OCSCephObjectStoreUserPhaseFailure = "OCSCephObjectStoreUserPhaseFailure"
+ALERT_OCSNooBaaPhaseFailure = "OCSNooBaaPhaseFailure"
 CEPHX_CREATED_AT_DF_VERSION_ANNOTATION = "ocs.openshift.io/created-at-df-version"
 DESIRED_CEPHX_KEY_GEN_ENV = "DESIRED_CEPHX_KEY_GEN"
 DEFAULT_DESIRED_CEPHX_KEY_GEN = 2
@@ -2950,6 +3037,17 @@ OCS_PROVISIONERS = [
 RBD_PROVISIONER = "openshift-storage.rbd.csi.ceph.com"
 CEPHFS_PROVISIONER = "openshift-storage.cephfs.csi.ceph.com"
 
+# CephFS MDS pinning through VolumeAttributesClass (RHSTOR-9488)
+VAC_NAME_PREFIX = "cephfs-mds-pin"
+VAC_KIND = "VolumeAttributesClass"
+VAC_API_VERSION = "storage.k8s.io/v1"
+PIN_EXPORT_KEY = "mds-pin-export"
+PIN_DISTRIBUTED_KEY = "mds-pin-distributed"
+UPGRADE_NAMESPACE = "cephfs-vac-mds-pin-upgrade"
+UPGRADE_UNPINNED_PVC = "vac-pin-unpinned"
+UPGRADE_PINNED_PVC = "vac-pin-prepinned"
+UPGRADE_PREPINNED_RANK = 1
+
 # Bucket Policy action lists
 bucket_website_action_list = ["PutBucketWebsite", "GetBucketWebsite", "PutObject"]
 bucket_version_action_list = ["PutBucketVersioning", "GetBucketVersioning"]
@@ -3203,6 +3301,10 @@ IBM_STORAGE_SCALE_CLUSTER_NAME = "ibm-spectrum-scale"
 IBM_STORAGE_SCALE_CLUSTER_KIND = "Cluster.scale.spectrum.ibm.com"
 IBM_STORAGE_SCALE_REMOTECLUSTER_KIND = "RemoteCluster.scale.spectrum.ibm.com"
 IBM_STORAGE_SCALE_FILESYSTEM_KIND = "Filesystem.scale.spectrum.ibm.com"
+IBM_STORAGE_SCALE_DAEMON_KIND = "Daemon.scale.spectrum.ibm.com"
+IBM_STORAGE_SCALE_DAEMON_NAME = "ibm-spectrum-scale"
+IBM_STORAGE_SCALE_FSRD_KIND = "FilesystemRecoveryData.scale.spectrum.ibm.com"
+IBM_STORAGE_SCALE_CSI_PROVISIONER = "spectrumscale.csi.ibm.com"
 
 # VolumeGroupReplication (VGR) resources created by Ramen for every IBM Storage
 # Scale consistency group (Fusion Access Metro-DR)
@@ -3216,10 +3318,10 @@ VGR_DR_STATE_LABEL = "scale.spectrum.ibm.com/dr-state"
 VGR_DR_PRIMARY_LABEL = "scale.spectrum.ibm.com/dr-primary"
 VGR_DR_PRIMARY_RELOCATED = "relocated"
 VGR_VALID_DR_STATES = (
-    "Unmounting",
-    "Unmounted",
+    "unmounting",
+    "unmounted",
     "recovering",
-    "Active",
+    "active",
     "passive",
 )
 
@@ -4250,6 +4352,33 @@ LOGWRITER_RBD_LABEL = "app=logwriter-rbd"
 LOGWRITER_CEPHFS_NAME = "logwriter-cephfs"
 LOGWRITER_RBD_NAME = "logwriter-rbd"
 LOGREADER_CEPHFS_NAME = "logreader-cephfs"
+
+# Fusion Access stretch cluster
+# Zone labels used by a Fusion Access stretch cluster. Unlike the ODF arbiter
+# stretch cluster the data zones are not named 'data-1'/'data-2', so the data
+# zones are discovered at runtime and only the arbiter label is fixed here.
+FUSION_ACCESS_ARBITER_ZONE_LABEL = "arbiter"
+
+# Default storage class backed by the IBM Storage Scale (CNSA) filesystem.
+# Overridable through ENV_DATA['fusion_access_storageclass'].
+FUSION_ACCESS_SC = "san-fs1"
+
+# Fusion Access workload templates
+FUSION_ACCESS_WORKLOAD_DIR = os.path.join(TEMPLATE_WORKLOAD_DIR, "fusion_access")
+BUSYBOX_FUSION_PATH = os.path.join(FUSION_ACCESS_WORKLOAD_DIR, "busybox.fusion.yaml")
+FILE_UPLOADER_FUSION_PATH = os.path.join(
+    FUSION_ACCESS_WORKLOAD_DIR, "file-uploader.fusion.yaml"
+)
+
+# Fusion Access workload labels and names
+BUSYBOX_FUSION_LABEL = "workload=busybox-fusion"
+FILE_UPLOADER_FUSION_LABEL = "workload=file-uploader-fusion"
+BUSYBOX_FUSION_NAME = "busybox-fusion"
+FILE_UPLOADER_FUSION_NAME = "file-uploader-fusion"
+
+# File written into every workload volume before a failure is induced, used to
+# assert data integrity once the workloads have moved to the surviving zone
+FUSION_ACCESS_BASELINE_FILE = "zonetest-baseline.txt"
 
 # prometheus metrics queries
 PVC_NAMESPACES_BY_USED = (

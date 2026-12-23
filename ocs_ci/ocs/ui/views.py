@@ -517,7 +517,7 @@ generic_locators = {
         'button[id="confirm-action"],button[data-test="delete-action"]',
         By.CSS_SELECTOR,
     ),
-    "confirm_dilog_input": ("//input[@placeholder='{}']", By.XPATH),
+    "confirm_dilog_input": ("//*[@role='dialog']//input", By.XPATH),
     "confirm_delete_resource": (
         "//*[@role='dialog']//button[normalize-space(.)='Delete']",
         By.XPATH,
@@ -1007,6 +1007,7 @@ page_nav = {
     "volumesnapshots_page": ("VolumeSnapshots", By.LINK_TEXT),
     "volumesnapshotclasses_page": ("VolumeSnapshotClasses", By.LINK_TEXT),
     "volumesnapshotcontents_page": ("VolumeSnapshotContents", By.LINK_TEXT),
+    "volumeattributesclasses_page": ("VolumeAttributesClasses", By.LINK_TEXT),
     "buckets_tab": (
         "//a[normalize-space()='Object Buckets'] "
         "| //span[normalize-space()='Object Buckets']/.. "
@@ -3979,6 +3980,73 @@ bucket_tab = {
         "//button[@aria-label='Kebab toggle']",
         By.XPATH,
     ),
+    "object_lock_enable_toggle": (
+        "//label[@for='object-lock-switch']//span[contains(@class, 'c-switch__toggle')]",
+        By.XPATH,
+    ),
+    "object_lock_status_label": (
+        "#object-lock-switch-label",
+        By.CSS_SELECTOR,
+    ),
+    "object_lock_enable_confirm_button": (
+        "//div[@role='dialog']//button[contains(@class, 'm-primary')][normalize-space(.)='Enable']",
+        By.XPATH,
+    ),
+    "default_retention_toggle": (
+        "//label[@for='default-retention-switch']//span[contains(@class, 'c-switch__toggle')]",
+        By.XPATH,
+    ),
+    "default_retention_mode_tile": (
+        "//div[@role='dialog']//div[@role='option']"
+        "[.//div[contains(@class, 'c-tile__title') and normalize-space(.)='{}']]",
+        By.XPATH,
+    ),
+    "default_retention_period_input": (
+        "//div[@role='dialog']//input[@aria-label='Retention period']",
+        By.XPATH,
+    ),
+    "default_retention_unit_dropdown": (
+        "//div[@role='dialog']//button[@aria-label='Typeahead single select']",
+        By.XPATH,
+    ),
+    "default_retention_unit_option": (
+        "//ul[@role='listbox']//button[@role='option'][.//span[normalize-space(.)='{}']]",
+        By.XPATH,
+    ),
+    "default_retention_save_button": (
+        "//div[@role='dialog']//button[contains(@class, 'm-primary')][normalize-space(.)='Set']",
+        By.XPATH,
+    ),
+    "default_retention_edit_button": (
+        "//div[.//label[@for='default-retention-switch']]/following-sibling::div//button[normalize-space(.)='Edit']",
+        By.XPATH,
+    ),
+    "object_kebab_set_retention_option": (
+        "//button[@role='menuitem'][.//span[normalize-space(.)='Set Retention']]",
+        By.XPATH,
+    ),
+    "set_retention_modal_title": (
+        "//div[@role='dialog']//h1[normalize-space(.)='Set retention']",
+        By.XPATH,
+    ),
+    "modal_close_button": (
+        "//div[contains(@class, 'c-modal-box__close')]//button[@aria-label='Close']",
+        By.XPATH,
+    ),
+    "object_kebab_legal_hold_option": (
+        "//button[@role='menuitem'][.//span[normalize-space(.)='Legal hold']]",
+        By.XPATH,
+    ),
+    "legal_hold_apply_button": (
+        "//*[contains(@class, 'c-alert-group__item')]"
+        "//button[contains(@class, 'm-primary')][normalize-space(.)='Apply']",
+        By.XPATH,
+    ),
+    "legal_hold_remove_button": (
+        "//*[contains(@class, 'c-alert-group__item')]"
+        "//button[contains(@class, 'm-primary')][normalize-space(.)='Remove']",
+        By.XPATH,
+    ),
     "object_action_preview": (
         "//button[normalize-space()='Preview']",
         By.XPATH,
@@ -4651,6 +4719,11 @@ storage_cluster_locators = {
     "kebab_storage_cluster": ("//button[@data-test='kebab-button']", By.XPATH),
 }
 
+volume_attributes_class = {
+    "vac_yaml_editor": (".monaco-editor", By.CSS_SELECTOR),
+    "vac_create_button": ("#save-changes", By.CSS_SELECTOR),
+}
+
 locators = {
     "5.1": {
         "login": {**login, **login_4_11, **login_4_14, **login_4_19},
@@ -4737,6 +4810,7 @@ locators = {
         "fusion_access_storage_cluster": fusion_access_storage_cluster,
         "configure_performance": configure_performance,
         "storage_cluster": storage_cluster_locators,
+        "volume_attributes_class": volume_attributes_class,
     },
     "5.0": {
         "login": {**login, **login_4_11, **login_4_14, **login_4_19},
@@ -4823,6 +4897,7 @@ locators = {
         "fusion_access_storage_cluster": fusion_access_storage_cluster,
         "configure_performance": configure_performance,
         "storage_cluster": storage_cluster_locators,
+        "volume_attributes_class": volume_attributes_class,
     },
     "4.22": {
         "login": {**login, **login_4_11, **login_4_14, **login_4_19},
@@ -4905,6 +4980,7 @@ locators = {
         "virtualmachine": virtualmachine,
         "configure_performance": configure_performance,
         "storage_cluster": storage_cluster_locators,
+        "volume_attributes_class": volume_attributes_class,
     },
     "4.21": {
         "login": {**login, **login_4_11, **login_4_14, **login_4_19},
@@ -4975,6 +5051,7 @@ locators = {
         "external_systems": external_systems,
         "data_foundation_overview": data_foundation_overview,
         "attach_storage": attach_storage,
+        "volume_attributes_class": volume_attributes_class,
     },
     "4.20": {
         "login": {**login, **login_4_11, **login_4_14, **login_4_19},

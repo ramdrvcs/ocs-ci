@@ -8185,6 +8185,7 @@ def create_workload_factory():
         switch_ctx=None,
         skip_mirroring_validation=False,
         custom_sc=False,
+        workload_key_suffix="",
     ):
         """
         Args:
@@ -8198,6 +8199,10 @@ def create_workload_factory():
             skip_mirroring_validation (bool): If True, skip mirroring status validation after deployment.
                 Useful when deploying multiple workloads and validation will be done later.
             custom_sc (bool): True to create and use custom Pool and Storage Class
+            workload_key_suffix (str): Suffix appended to the ENV_DATA workload
+                dictionary key, e.g. "_fusion_access" to look up
+                "dr_workload_subscription_fusion_access" instead of
+                "dr_workload_subscription"
 
         Raises:
             ResourceNotDeleted: In case workload resources not deleted properly
@@ -8220,13 +8225,17 @@ def create_workload_factory():
 
         for index in range(num_of_subscription):
             workload_key = "dr_workload_subscription"
-            is_mdr_specific = ocsci_config.ENV_DATA.get(workload_key, False)
+            is_mdr_specific = ocsci_config.ENV_DATA.get(
+                workload_key + workload_key_suffix, False
+            )
             if (
                 ocsci_config.MULTICLUSTER["multicluster_mode"] == constants.RDR_MODE
             ) or (not is_mdr_specific):
                 workload_key = "dr_workload_subscription_placement"
                 workload_key += f"_{interface}"
-            workload_details = ocsci_config.ENV_DATA[workload_key][index]
+            workload_details = ocsci_config.ENV_DATA[
+                workload_key + workload_key_suffix
+            ][index]
             workload = BusyBox(
                 workload_details=workload_details,
                 workload_dir=workload_details["workload_dir"],
@@ -8247,7 +8256,9 @@ def create_workload_factory():
 
         for index in range(num_of_appset):
             workload_key = "dr_workload_appset"
-            is_mdr_specific = ocsci_config.ENV_DATA.get(workload_key, False)
+            is_mdr_specific = ocsci_config.ENV_DATA.get(
+                workload_key + workload_key_suffix, False
+            )
             if pvc_interface == constants.CEPHFILESYSTEM and custom_sc:
                 workload_key = "dr_workload_appset_with_custom_pool"
             else:
@@ -8256,7 +8267,9 @@ def create_workload_factory():
                 ocsci_config.MULTICLUSTER["multicluster_mode"] == constants.RDR_MODE
             ) or (not is_mdr_specific):
                 workload_key += f"_{interface}"
-            workload_details = ocsci_config.ENV_DATA[workload_key][index]
+            workload_details = ocsci_config.ENV_DATA[
+                workload_key + workload_key_suffix
+            ][index]
             workload = BusyBox_AppSet(
                 workload_dir=workload_details["workload_dir"],
                 workload_pod_count=workload_details["pod_count"],
@@ -8317,6 +8330,7 @@ def create_workload_factory():
         switch_ctx=None,
         skip_mirroring_validation=False,
         custom_sc=False,
+        workload_key_suffix="",
     ):
         return _create_resources(
             num_of_subscription,
@@ -8326,6 +8340,7 @@ def create_workload_factory():
             switch_ctx,
             skip_mirroring_validation,
             custom_sc,
+            workload_key_suffix,
         )
 
     return factory, _teardown
@@ -8654,6 +8669,7 @@ def cnv_dr_workload(request):
         num_of_vm_appset_push=0,
         num_of_vm_appset_pull=0,
         vm_type=constants.VM_VOLUME_PVC,
+        workload_key_suffix="",
     ):
         """
         Args:
@@ -8661,6 +8677,10 @@ def cnv_dr_workload(request):
             num_of_vm_appset_push (int): Number of ApplicationSet Push type workload to be created
             num_of_vm_appset_pull (int): Number of ApplicationSet Pull type workload to be created
             vm_type (str): Vm type that needs to be created
+            workload_key_suffix (str): Suffix appended to the ENV_DATA workload
+                dictionary key, e.g. "_fusion_access" to look up
+                "dr_cnv_workload_appset_pull_fusion_access" instead of
+                "dr_cnv_workload_appset_pull"
 
         Raises:
             ResourceNotDeleted: In case workload resources not deleted properly
@@ -8722,7 +8742,9 @@ def cnv_dr_workload(request):
 
         for workload_type, data_key, num_of_vm in workload_types[vm_type]:
             for index in range(num_of_vm):
-                workload_details = ocsci_config.ENV_DATA[data_key][index]
+                workload_details = ocsci_config.ENV_DATA[
+                    data_key + workload_key_suffix
+                ][index]
                 workload = CnvWorkload(
                     workload_type=workload_type,
                     workload_dir=workload_details["workload_dir"],
@@ -8789,6 +8811,7 @@ def discovered_apps_dr_workload(request):
         multi_ns=False,
         workloads=None,
         custom_sc=False,
+        workload_key_suffix="",
     ):
         """
         Args:
@@ -8799,6 +8822,10 @@ def discovered_apps_dr_workload(request):
             multi_ns (bool): True for Multi Namespace
             custom_sc (bool): False by default, will create and use custom Pool and Storage Class
                 when set to True for discovered apps workload
+            workload_key_suffix (str): Suffix appended to the ENV_DATA workload
+                dictionary key, e.g. "_fusion_access" to look up
+                "dr_workload_discovered_apps_rbd_fusion_access" instead of
+                "dr_workload_discovered_apps_rbd"
 
         Raises:
             ResourceNotDeleted: In case workload resources not deleted properly
@@ -8829,7 +8856,9 @@ def discovered_apps_dr_workload(request):
             else:
                 workload_key = "dr_workload_discovered_apps_mongodb_rbd"
 
-        workload_details_list = ocsci_config.ENV_DATA[workload_key]
+        workload_details_list = ocsci_config.ENV_DATA[
+            workload_key + workload_key_suffix
+        ]
         if pvc_interface == constants.CEPHBLOCKPOOL:
             pvc_type = constants.RBD_INTERFACE
         elif pvc_interface == constants.CEPHFILESYSTEM:
@@ -8914,7 +8943,7 @@ def discovered_apps_dr_workload(request):
 
         if bool(recipe):
             for index in range(recipe):
-                workload_details = ocsci_config.ENV_DATA[workload_key][index]
+                workload_details = workload_details_list[index]
                 workload_namespace = (
                     create_unique_resource_name("workload-rp", "dist")[:20]
                     + "-"
@@ -9021,6 +9050,7 @@ def discovered_apps_dr_workload_cnv(request):
         shared_drpc_protection=False,
         vm_type=constants.VM_VOLUME_PVC,
         dr_policy_name=None,
+        workload_key_suffix="",
     ):
         """
         Args:
@@ -9033,6 +9063,10 @@ def discovered_apps_dr_workload_cnv(request):
                                         a workload using the existing DRPC in the same namespace
             vm_type (str): VM deployment type
             dr_policy_name (str): Name of the DRPolicy to use. If None, uses the default.
+            workload_key_suffix (str): Suffix appended to the ENV_DATA workload
+                dictionary key, e.g. "_fusion_access" to look up
+                "dr_cnv_discovered_apps_fusion_access" instead of
+                "dr_cnv_discovered_apps"
         Raises:
             ResourceNotDeletedException: In case workload resources are not deleted
 
@@ -9052,6 +9086,7 @@ def discovered_apps_dr_workload_cnv(request):
             workload_key = "dr_cnv_discovered_apps_shared"
         if custom_sc:
             workload_key = "dr_cnv_discovered_apps_using_custom_pool_and_sc"
+        workload_key += workload_key_suffix
 
         for index in range(pvc_vm):
             workload_details = ocsci_config.ENV_DATA[workload_key][index]
@@ -9933,6 +9968,107 @@ def add_env_vars_to_noobaa_core_fixture(request, mcg_obj_session):
     return add_env_vars_to_noobaa_core_implementation
 
 
+@pytest.fixture(scope="session")
+def add_env_vars_to_noobaa_config_session(request, mcg_obj_session):
+    """
+    Session scoped fixture for adding env vars to the noobaa-config configmap
+
+    """
+    return add_env_vars_to_noobaa_config_fixture(request, mcg_obj_session)
+
+
+@pytest.fixture(scope="class")
+def add_env_vars_to_noobaa_config_class(request, mcg_obj_session):
+    """
+    Class-scoped fixture for adding env vars to the noobaa-config configmap
+
+    """
+    return add_env_vars_to_noobaa_config_fixture(request, mcg_obj_session)
+
+
+@pytest.fixture(scope="function")
+def add_env_vars_to_noobaa_config(request, mcg_obj_session):
+    """
+    Function-scoped fixture for adding env vars to the noobaa-config configmap
+
+    """
+    return add_env_vars_to_noobaa_config_fixture(request, mcg_obj_session)
+
+
+def add_env_vars_to_noobaa_config_fixture(request, mcg_obj_session):
+    """
+    Add env vars to the noobaa-config configmap, which the NooBaa pods
+    (including the bg-workers) load their env vars from.
+
+    """
+    with ocsci_config.RunWithProviderConfigContextIfAvailable():
+        configmap_obj = OCP(
+            kind="configmap", namespace=ocsci_config.ENV_DATA["cluster_namespace"]
+        )
+        added_env_vars = []
+
+    def add_env_vars_to_noobaa_config_implementation(new_env_vars_touples):
+        """
+        Implementation of add_env_vars_to_noobaa_config_fixture()
+
+        Args:
+            new_env_vars_touples (list): A list of touples, each containing the env var name and
+                value to be added to the noobaa-config configmap
+                i.e. [("env_var_name_1", "env_var_value_1"), ("env_var_name_2", "env_var_value_2")]
+
+        """
+        with ocsci_config.RunWithProviderConfigContextIfAvailable():
+            configmap_data = configmap_obj.get(
+                resource_name=constants.NOOBAA_CONFIGMAP
+            )["data"]
+
+            new_env_vars = []
+            for env_var, value in new_env_vars_touples:
+                if env_var in configmap_data:
+                    log.warning(
+                        f"Env var {env_var} already exists in the {constants.NOOBAA_CONFIGMAP} configmap"
+                    )
+                    continue
+                new_env_vars.append(f"{env_var}={value}")
+                added_env_vars.append(env_var)
+
+            if not new_env_vars:
+                return
+
+            log.info(
+                f"Adding following new env vars to the {constants.NOOBAA_CONFIGMAP} configmap: "
+                f"{[env_var.split('=')[0] for env_var in new_env_vars]}"
+            )
+            configmap_obj.exec_oc_cmd(
+                f"set data configmap/{constants.NOOBAA_CONFIGMAP} {' '.join(new_env_vars)}",
+                out_yaml_format=False,
+            )
+            mcg_obj_session.wait_for_ready_status()
+
+    def finalizer():
+        """
+        Remove any env vars that were added to the noobaa-config configmap
+
+        """
+        log.info(
+            f"Removing the added env vars from the {constants.NOOBAA_CONFIGMAP} configmap: "
+            f"{added_env_vars}"
+        )
+        if not added_env_vars:
+            return
+
+        with ocsci_config.RunWithProviderConfigContextIfAvailable():
+            configmap_obj.exec_oc_cmd(
+                f"set data configmap/{constants.NOOBAA_CONFIGMAP} "
+                f"{' '.join(f'{env_var}-' for env_var in added_env_vars)}",
+                out_yaml_format=False,
+            )
+            mcg_obj_session.wait_for_ready_status()
+
+    request.addfinalizer(finalizer)
+    return add_env_vars_to_noobaa_config_implementation
+
+
 @pytest.fixture(scope="class")
 def add_env_vars_to_noobaa_endpoint_class(request, mcg_obj_session):
     """
@@ -10313,12 +10449,18 @@ def setup_logwriter_rbd_workload(
 
     """
 
-    def factory(zone_aware=True):
+    def factory(zone_aware=True, sc_name=None, access_mode=None):
         """
         Factory function to setup the logwriter rbd workloads
 
         Args:
             zone_aware (bool): True if the workloads are zone aware False otherwise
+            sc_name (str): Name of the storage class to back the sts volumes with.
+                Defaults to the RBD storage class defined in the template. Used by
+                non ODF stretch clusters, for example Fusion Access, where the
+                volumes are backed by an IBM Storage Scale storage class
+            access_mode (str): Access mode for the sts volumes. Defaults to the
+                access mode defined in the template (RWO)
 
         """
         logwriter_sts_path = constants.LOGWRITER_STS_PATH
@@ -10326,6 +10468,14 @@ def setup_logwriter_rbd_workload(
         sts_data["metadata"]["namespace"] = setup_stretch_cluster_project.namespace
         if not zone_aware:
             sts_data["spec"]["template"]["spec"].pop("topologySpreadConstraints")
+        if sc_name:
+            sts_data["spec"]["volumeClaimTemplates"][0]["spec"][
+                "storageClassName"
+            ] = sc_name
+        if access_mode:
+            sts_data["spec"]["volumeClaimTemplates"][0]["spec"]["accessModes"] = [
+                access_mode
+            ]
 
         logwriter_sts = helpers.create_resource(**sts_data)
         teardown_factory(logwriter_sts)
