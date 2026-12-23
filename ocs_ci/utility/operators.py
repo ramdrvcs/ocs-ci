@@ -769,8 +769,10 @@ class KMMOperator(Operator):
     """
     Kernel Module Management (KMM) operator installer using the shared Operator base.
 
-    Installs from redhat-operators (or the PackageManifest catalog when disconnected).
-    No custom CatalogSource is created in this phase.
+    Connected installs use ``redhat-operators``. Disconnected installs expect
+    ``prepare_disconnected_kmm_deployment()`` to have mirrored the package from
+    the GA redhat-operator-index and created CatalogSource
+    ``constants.KMM_CATALOG_SOURCE_NAME``.
     """
 
     name = "kernel-module-management"
@@ -778,14 +780,17 @@ class KMMOperator(Operator):
     namespace = "openshift-kmm"
 
     def __init__(self, create_catalog: bool = False):
-        self.disconnected_required_packages = [
-            "kernel-module-management",
-        ]
-        # Rely on an existing catalog; mirroring is a later disconnected phase.
+        self.disconnected_required_packages = list(constants.KMM_DISCONNECTED_PACKAGES)
+        # Connected path relies on the existing redhat-operators catalog.
+        # Disconnected mirroring is done by prepare_disconnected_kmm_deployment().
         super().__init__(create_catalog=create_catalog)
-        # Keep connected installs on redhat-operators even if PackageManifest
-        # is not ready yet (base would otherwise switch to an unreleased name).
-        if not create_catalog and not config.DEPLOYMENT.get("disconnected"):
+        if config.DEPLOYMENT.get("disconnected"):
+            self.catalog_name = config.DEPLOYMENT.get(
+                "kmm_catalog_source_name", constants.KMM_CATALOG_SOURCE_NAME
+            )
+        elif not create_catalog:
+            # Keep connected installs on redhat-operators even if PackageManifest
+            # is not ready yet (base would otherwise switch to an unreleased name).
             self.catalog_name = constants.OPERATOR_CATALOG_SOURCE_NAME
 
     def get_channel(self):
@@ -813,15 +818,18 @@ class KMMOperator(Operator):
 
     def _customize_subscription(self, subscription_data: dict):
         """
-        On disconnected clusters, point the Subscription at the catalog that
-        already publishes the KMM package (catalog rewrite only; no mirroring).
+        On disconnected clusters, point the Subscription at the mirrored KMM
+        CatalogSource (from prepare_disconnected_kmm_deployment), falling back
+        to PackageManifest catalog label when that name is unset.
         """
         if config.DEPLOYMENT.get("disconnected"):
-            catalog_source = PackageManifest(
-                resource_name=self.name,
-            ).get()[
-                "metadata"
-            ]["labels"]["catalog"]
+            catalog_source = config.DEPLOYMENT.get("kmm_catalog_source_name")
+            if not catalog_source:
+                catalog_source = PackageManifest(
+                    resource_name=self.name,
+                ).get()[
+                    "metadata"
+                ]["labels"]["catalog"]
             subscription_data["spec"]["source"] = catalog_source
             self.catalog_name = catalog_source
 

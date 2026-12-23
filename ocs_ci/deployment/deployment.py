@@ -55,7 +55,10 @@ from ocs_ci.deployment.helpers.lso_helpers import (
     setup_local_storage,
     cleanup_nodes_for_lso_install,
 )
-from ocs_ci.deployment.disconnected import prepare_disconnected_ocs_deployment
+from ocs_ci.deployment.disconnected import (
+    prepare_disconnected_kmm_deployment,
+    prepare_disconnected_ocs_deployment,
+)
 from ocs_ci.deployment.metallb import MetalLBInstaller
 from ocs_ci.framework import config
 from ocs_ci.utility.iscsi_config import iscsi_setup
@@ -1251,9 +1254,16 @@ class Deployment(object):
                     f"iSCSI setup failed: {err}. Continuing with deployment..."
                 )
 
-        # Deploy KMM operator if configured
+        # Deploy KMM operator if configured. On disconnected clusters, mirror
+        # from redhat-operator-index first so Subscription can pull locally.
         if config.DEPLOYMENT.get("kmm_deployment"):
             try:
+                if config.DEPLOYMENT.get("disconnected"):
+                    logger.info(
+                        "Disconnected cluster: preparing KMM mirror/catalog "
+                        "before operator install..."
+                    )
+                    prepare_disconnected_kmm_deployment()
                 logger.info("Deploying KMM operator after OCP deployment...")
                 KMMOperator().deploy_kmm_operator(
                     check_kmm_deployed=True,

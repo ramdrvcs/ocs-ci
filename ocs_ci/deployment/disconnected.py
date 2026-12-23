@@ -734,6 +734,94 @@ def prepare_disconnected_ocs_deployment(upgrade=False):
         return mirrored_index_image
 
 
+def prepare_disconnected_kmm_deployment():
+    """
+    Mirror Kernel Module Management from the GA redhat-operator-index and create
+    a dedicated CatalogSource for disconnected installs.
+
+    KMM is intentionally not added to DISCON_CL_* / the ODF imageset: unreleased
+    ocs-registry catalogs do not ship KMM. Always mirror from
+    ``DEPLOYMENT['cs_redhat_operators_image']`` tagged with the running OCP
+    version.
+
+    Honors ``DEPLOYMENT['disconnected_env_skip_image_mirroring']`` when images
+    are already present on the lab mirror registry (CatalogSource is still
+    created/ensured when a mirrored index URL is already known).
+
+    Returns:
+        str: CatalogSource name used for KMM Subscription
+            (``constants.KMM_CATALOG_SOURCE_NAME``)
+
+    """
+    from ocs_ci.ocs.resources.packagemanifest import PackageManifest
+    from ocs_ci.utility.flexy import load_cluster_info
+
+    if not config.DEPLOYMENT.get("disconnected"):
+        logger.info("Cluster is not disconnected; skipping KMM mirror preparation")
+        return None
+
+    load_cluster_info()
+    catalog_name = constants.KMM_CATALOG_SOURCE_NAME
+    config.DEPLOYMENT["kmm_catalog_source_name"] = catalog_name
+
+    if config.DEPLOYMENT.get("disconnected_env_skip_image_mirroring"):
+        logger.info(
+            "disconnected_env_skip_image_mirroring is set; skipping KMM oc-mirror. "
+            f"Expecting CatalogSource '{catalog_name}' (or PackageManifest) already present."
+        )
+        return catalog_name
+
+    if not config.DEPLOYMENT.get("mirror_registry"):
+        raise NotFoundError(
+            "DEPLOYMENT['mirror_registry'] is required for disconnected KMM mirroring"
+        )
+
+    index_image = (
+        f"{config.DEPLOYMENT['cs_redhat_operators_image']}:v{get_ocp_version()}"
+    )
+    logger.info(
+        "Preparing disconnected KMM deployment: mirroring "
+        f"{constants.KMM_DISCONNECTED_PACKAGES} from {index_image}"
+    )
+
+    mirrored_index_image = mirror_index_image_via_oc_mirror(
+        index_image,
+        packages=list(constants.KMM_DISCONNECTED_PACKAGES),
+        idms_name_prefix="kmm",
+    )
+    logger.info(f"Mirrored KMM index image: {mirrored_index_image}")
+
+    catalog_source_data = templating.load_yaml(constants.CATALOG_SOURCE_YAML)
+    # Same air-gap CatalogSource workaround as ODF disconnected prepare
+    if "grpcPodConfig" in catalog_source_data.get("spec", {}):
+        catalog_source_data["spec"]["grpcPodConfig"].pop("extractContent", None)
+
+    catalog_source_manifest = tempfile.NamedTemporaryFile(
+        mode="w+", prefix="kmm_catalog_source_manifest", delete=False
+    )
+    catalog_source_data["spec"]["image"] = mirrored_index_image
+    catalog_source_data["metadata"]["name"] = catalog_name
+    catalog_source_data["spec"]["displayName"] = "KMM Red Hat Operators - Mirrored"
+    catalog_source_data["metadata"]["labels"].pop("ocs-operator-internal", None)
+
+    templating.dump_data_to_temp_yaml(catalog_source_data, catalog_source_manifest.name)
+    exec_cmd(f"oc apply -f {catalog_source_manifest.name}")
+
+    catalog_source = CatalogSource(
+        resource_name=catalog_name,
+        namespace=constants.MARKETPLACE_NAMESPACE,
+    )
+    catalog_source.wait_for_state("READY")
+
+    package_manifest = PackageManifest(
+        resource_name="kernel-module-management",
+        selector=f"catalog={catalog_name}",
+    )
+    package_manifest.wait_for_resource(timeout=300)
+    logger.info(f"KMM PackageManifest is available from CatalogSource '{catalog_name}'")
+    return catalog_name
+
+
 @retry((CommandFailed,), tries=3, delay=10, backoff=2)
 def mirror_ocp_release_images(ocp_image_path, ocp_version):
     """
