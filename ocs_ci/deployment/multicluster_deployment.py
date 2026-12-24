@@ -71,6 +71,8 @@ class OCPDeployWithACM(Deployment):
                     os.unlink(key)
             logger.info("Running post ocp deploy ops")
             self.post_ocp_deploy()
+            # KMM lives outside post_ocp_deploy so existing clusters get it too
+            self.do_deploy_kmm()
         config.switch_ctx(prev)
 
     def do_rdr_acm_ocp_deploy(self):

@@ -930,6 +930,33 @@ class Deployment(object):
             csv = CSV(resource_name=csv_name, namespace=cert_manager_namespace)
             csv.wait_for_phase("Succeeded", timeout=300)
 
+    def do_deploy_kmm(self):
+        """
+        Deploy Kernel Module Management.
+
+        Invoked from ``deploy_cluster`` (and multicluster post-deploy) so KMM
+        installs on both freshly deployed and already-running OCP clusters.
+        On disconnected clusters, mirror from redhat-operator-index first.
+        """
+        if not config.DEPLOYMENT.get("kmm_deployment"):
+            return
+        try:
+            if config.DEPLOYMENT.get("disconnected"):
+                logger.info(
+                    "Disconnected cluster: preparing KMM mirror/catalog "
+                    "before operator install..."
+                )
+                prepare_disconnected_kmm_deployment()
+            logger.info("Deploying KMM operator...")
+            KMMOperator().deploy_kmm_operator(
+                check_kmm_deployed=True,
+                check_kmm_ready=True,
+            )
+        except Exception as err:
+            logger.warning(
+                f"KMM operator deployment failed: {err}. Continuing with deployment..."
+            )
+
     def do_deploy_cnv(self):
         """
         Deploy CNV
@@ -1161,6 +1188,7 @@ class Deployment(object):
         self.do_deploy_ocs()
         self.do_deploy_rdr()
         self.do_deploy_mce()
+        self.do_deploy_kmm()
         self.do_deploy_cnv()
         self.do_deploy_hyperconverged()
         self.do_deploy_metallb()
@@ -1252,26 +1280,6 @@ class Deployment(object):
             except Exception as err:
                 logger.warning(
                     f"iSCSI setup failed: {err}. Continuing with deployment..."
-                )
-
-        # Deploy KMM operator if configured. On disconnected clusters, mirror
-        # from redhat-operator-index first so Subscription can pull locally.
-        if config.DEPLOYMENT.get("kmm_deployment"):
-            try:
-                if config.DEPLOYMENT.get("disconnected"):
-                    logger.info(
-                        "Disconnected cluster: preparing KMM mirror/catalog "
-                        "before operator install..."
-                    )
-                    prepare_disconnected_kmm_deployment()
-                logger.info("Deploying KMM operator after OCP deployment...")
-                KMMOperator().deploy_kmm_operator(
-                    check_kmm_deployed=True,
-                    check_kmm_ready=True,
-                )
-            except Exception as err:
-                logger.warning(
-                    f"KMM operator deployment failed: {err}. Continuing with deployment..."
                 )
 
         # Configure image registry with PVC if configured
