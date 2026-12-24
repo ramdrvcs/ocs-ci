@@ -2166,11 +2166,15 @@ TOPOLOGY_ROOK_LABEL = "topology.rook.io/rack"
 OPERATOR_NODE_TAINT = "node.ocs.openshift.io/storage=true:NoSchedule"
 OPERATOR_CATALOG_SOURCE_NAME = "redhat-operators"
 KMM_CATALOG_SOURCE_NAME = "kmm-operators"
+CNV_CATALOG_SOURCE_NAME = "cnv-operators"
 IBM_OPERATOR_CATALOG_SOURCE_NAME = "ibm-operator-catalog"
-# Packages mirrored from redhat-operator-index for disconnected KMM install.
-# Kept separate from DISCON_CL_* so unreleased ocs-registry mirrors do not need KMM.
+# Packages mirrored from redhat-operator-index for disconnected installs.
+# Kept separate from DISCON_CL_* so unreleased ocs-registry mirrors do not need them.
 KMM_DISCONNECTED_PACKAGES = [
     "kernel-module-management",
+]
+CNV_DISCONNECTED_PACKAGES = [
+    "kubevirt-hyperconverged",
 ]
 OSBS_BOUNDLE_IMAGE = "registry-proxy.engineering.redhat.com/rh-osbs/iib-pub-pending"
 MARKETPLACE_NAMESPACE = "openshift-marketplace"

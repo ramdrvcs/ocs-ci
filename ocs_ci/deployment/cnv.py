@@ -250,7 +250,14 @@ class CNVInstaller(object):
         self.create_cnv_operatorgroup()
         cnv_subscription_yaml_data = templating.load_yaml(CNV_SUBSCRIPTION_YAML)
 
-        if self.use_stable_cnv():
+        if config.DEPLOYMENT.get("disconnected"):
+            # GA disconnected: subscribe from the mirrored CNV CatalogSource
+            catalog_source = config.DEPLOYMENT.get(
+                "cnv_catalog_source_name", constants.CNV_CATALOG_SOURCE_NAME
+            )
+            cnv_subscription_yaml_data["spec"]["source"] = catalog_source
+            cnv_sub_channel = "stable"
+        elif self.use_stable_cnv():
             cnv_subscription_yaml_data["spec"][
                 "source"
             ] = self.get_stable_cnv_catalog_source()
@@ -977,10 +984,31 @@ class CNVInstaller(object):
                 return
 
         logger.info("Installing CNV")
-        # we create catsrc with nightly builds only if stable CNV is not used
-        # (cnv_latest_stable unset or no catsrc provides the stable channel)
-        if not self.use_stable_cnv():
-            # Create CNV catalog source
+        # Released/GA disconnected: mirror kubevirt-hyperconverged from
+        # redhat-operator-index before Subscription. Nightly/unreleased
+        # disconnected CNV is not supported yet.
+        if config.DEPLOYMENT.get("disconnected"):
+            if not config.DEPLOYMENT.get("cnv_latest_stable", True):
+                raise NotImplementedError(
+                    "Disconnected unreleased/nightly CNV is not supported; "
+                    "enable DEPLOYMENT['cnv_latest_stable'] for GA mirroring"
+                )
+            from ocs_ci.deployment.disconnected import (
+                prepare_disconnected_cnv_deployment,
+            )
+
+            logger.info(
+                "Disconnected cluster: preparing CNV mirror/catalog before "
+                "operator install..."
+            )
+            prepare_disconnected_cnv_deployment()
+            # Prefer the mirrored catalog for stable lookups in this run
+            self._stable_catsrc = config.DEPLOYMENT.get(
+                "cnv_catalog_source_name", constants.CNV_CATALOG_SOURCE_NAME
+            )
+            self._stable_catsrc_resolved = True
+        elif not self.use_stable_cnv():
+            # Connected path: nightly catsrc only when stable is unavailable
             self.create_cnv_catalog_source()
         # Create openshift-cnv namespace
         self.create_cnv_namespace()
