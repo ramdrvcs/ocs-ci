@@ -763,9 +763,13 @@ def _prepare_disconnected_rh_operator_catalog(
             f"mirroring of {packages}"
         )
 
-    index_image = (
-        f"{config.DEPLOYMENT['cs_redhat_operators_image']}:v{get_ocp_version()}"
-    )
+    # Default: tag matches running OCP. Override with
+    # DEPLOYMENT['cs_redhat_operators_index_tag'] (e.g. "5.0") to mirror a
+    # released index onto a newer/unreleased cluster when that OCP tag is empty.
+    index_tag = str(
+        config.DEPLOYMENT.get("cs_redhat_operators_index_tag") or get_ocp_version()
+    ).lstrip("v")
+    index_image = f"{config.DEPLOYMENT['cs_redhat_operators_image']}:v{index_tag}"
     logger.info(
         f"Preparing disconnected catalog '{catalog_name}': mirroring "
         f"{packages} from {index_image}"
@@ -820,7 +824,7 @@ def prepare_disconnected_kmm_deployment():
     KMM is intentionally not added to DISCON_CL_* / the ODF imageset: unreleased
     ocs-registry catalogs do not ship KMM. Always mirror from
     ``DEPLOYMENT['cs_redhat_operators_image']`` tagged with the running OCP
-    version.
+    version (or ``DEPLOYMENT['cs_redhat_operators_index_tag']`` when set).
 
     Honors ``DEPLOYMENT['disconnected_env_skip_image_mirroring']`` when images
     are already present on the lab mirror registry.
@@ -862,7 +866,8 @@ def prepare_disconnected_cnv_deployment():
     redhat-operator-index and create a dedicated CatalogSource.
 
     Released/GA CNV only. Nightly/unreleased CNV disconnected mirroring is not
-    handled here. Kept out of DISCON_CL_* for the same reason as KMM.
+    handled here. Kept out of DISCON_CL_* for the same reason as KMM. Index tag
+    follows running OCP or ``DEPLOYMENT['cs_redhat_operators_index_tag']``.
 
     Honors ``DEPLOYMENT['disconnected_env_skip_image_mirroring']``.
 
